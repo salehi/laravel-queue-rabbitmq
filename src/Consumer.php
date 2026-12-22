@@ -8,6 +8,7 @@ use Illuminate\Queue\Worker;
 use Illuminate\Queue\WorkerOptions;
 use PhpAmqpLib\Channel\AMQPChannel;
 use PhpAmqpLib\Exception\AMQPRuntimeException;
+use PhpAmqpLib\Exception\AMQPTimeoutException;
 use PhpAmqpLib\Message\AMQPMessage;
 use Throwable;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Queue\RabbitMQQueue;
@@ -149,8 +150,13 @@ class Consumer extends Worker
             }
 
             // If the daemon should run (not in maintenance mode, etc.), then we can wait for a job.
+            // The wait blocks until a delivery arrives, so a job starts as soon as RabbitMQ
+            // sends it. The short timeout lets the loop still run the stop/restart checks
+            // below while the queue is idle.
             try {
-                $this->channel->wait(null, true, (int) $options->timeout);
+                $this->channel->wait(null, false, $this->waitTimeout($options));
+            } catch (AMQPTimeoutException) {
+                // No delivery within the timeout: the queue is idle, not an error.
             } catch (AMQPRuntimeException $exception) {
                 $this->exceptions->report($exception);
 
@@ -159,11 +165,9 @@ class Consumer extends Worker
                 $this->exceptions->report($exception);
 
                 $this->stopWorkerIfLostConnection($exception);
-            }
 
-            // If no job is got off the queue, we will need to sleep the worker.
-            if ($this->currentJob === null) {
-                $this->sleep($options->sleep);
+                // Back off like Laravel's Worker does, so a repeating error cannot spin the loop.
+                $this->sleep(1);
             }
 
             // Finally, we will check to see if we have exceeded our memory limits or if
@@ -183,6 +187,17 @@ class Consumer extends Worker
 
             $this->currentJob = null;
         }
+    }
+
+    /**
+     * Seconds to block waiting for a delivery before the loop runs its checks again.
+     *
+     * Uses --sleep (at least 1 second), so an idle worker still notices max-time,
+     * memory limits, queue:restart and SIGTERM within that time.
+     */
+    protected function waitTimeout(WorkerOptions $options): int
+    {
+        return max(1, (int) $options->sleep);
     }
 
     /**
