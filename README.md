@@ -1,27 +1,50 @@
 RabbitMQ Queue driver for Laravel
 ======================
-[![Latest Stable Version](https://poser.pugx.org/vladimir-yuldashev/laravel-queue-rabbitmq/v/stable?format=flat-square)](https://packagist.org/packages/vladimir-yuldashev/laravel-queue-rabbitmq)
-[![Build Status](https://github.com/vyuldashev/laravel-queue-rabbitmq/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/vyuldashev/laravel-queue-rabbitmq/actions/workflows/tests.yml)
-[![Total Downloads](https://poser.pugx.org/vladimir-yuldashev/laravel-queue-rabbitmq/downloads?format=flat-square)](https://packagist.org/packages/vladimir-yuldashev/laravel-queue-rabbitmq)
-[![License](https://poser.pugx.org/vladimir-yuldashev/laravel-queue-rabbitmq/license?format=flat-square)](https://packagist.org/packages/vladimir-yuldashev/laravel-queue-rabbitmq)
+[![Latest Stable Version](https://poser.pugx.org/salehi/laravel-queue-rabbitmq/v/stable?format=flat-square)](https://packagist.org/packages/salehi/laravel-queue-rabbitmq)
+[![Build Status](https://github.com/salehi/laravel-queue-rabbitmq/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/salehi/laravel-queue-rabbitmq/actions/workflows/tests.yml)
+[![Total Downloads](https://poser.pugx.org/salehi/laravel-queue-rabbitmq/downloads?format=flat-square)](https://packagist.org/packages/salehi/laravel-queue-rabbitmq)
+[![License](https://poser.pugx.org/salehi/laravel-queue-rabbitmq/license?format=flat-square)](https://packagist.org/packages/salehi/laravel-queue-rabbitmq)
 
-## Support Policy
+This is a fork of [vyuldashev/laravel-queue-rabbitmq](https://github.com/vyuldashev/laravel-queue-rabbitmq),
+published on Packagist as `salehi/laravel-queue-rabbitmq`. It tracks upstream and adds the changes listed in
+[Differences from upstream](#differences-from-upstream).
 
-Only the latest version will get new features. Bug fixes will be provided using the following scheme:
+## Supported Versions
 
-| Package Version | Laravel Version | Bug Fixes Until  |                                                                                             |
-|-----------------|-----------------|------------------|---------------------------------------------------------------------------------------------|
-| 13              | 9               | August 8th, 2023 | [Documentation](https://github.com/vyuldashev/laravel-queue-rabbitmq/blob/master/README.md) |
+| Package Version | Laravel Version  | Upstream base |
+|-----------------|------------------|---------------|
+| 1.1             | 10, 11, 12, 13   | v15.0.2       |
+| 1.0             | 10, 11, 12       | v14.4.0       |
 
 ## Installation
 
 You can install this package via composer using this command:
 
 ```
-composer require vladimir-yuldashev/laravel-queue-rabbitmq
+composer require salehi/laravel-queue-rabbitmq
 ```
 
 The package will automatically register itself.
+
+### Switching from the upstream package
+
+The PHP namespace is unchanged (`VladimirYuldashev\LaravelQueueRabbitMQ`), so your config and code keep working.
+The two packages ship the same classes, so remove the upstream one first:
+
+```
+composer remove vladimir-yuldashev/laravel-queue-rabbitmq
+composer require salehi/laravel-queue-rabbitmq
+```
+
+## Differences from upstream
+
+- **Queue is declared when `rabbitmq:consume` starts.** Upstream calls `basic_consume` without declaring the
+  queue, so a consumer started before any job is dispatched fails with `NOT_FOUND - no queue 'X' in vhost '/'`.
+  This fork declares the exchange (if configured), the queue, and the binding first.
+- **`rabbitmq:consume` blocks on the channel instead of sleeping.** A job starts as soon as RabbitMQ delivers it,
+  and the worker does not sleep after each job. `--sleep` (at least 1 second) is how long the worker waits for a
+  delivery before it re-checks `--max-time`, `--memory`, `queue:restart` and stop signals. After an unexpected
+  error the worker waits 1 second before trying again.
 
 ### Configuration
 
@@ -589,7 +612,7 @@ There are two ways of consuming messages.
 Setup RabbitMQ using `docker-compose`:
 
 ```bash
-docker compose up -d
+docker-compose up -d rabbitmq
 ```
 
 To run the test suite you can use the following commands:
